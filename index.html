@@ -1170,12 +1170,14 @@
     rcAxes.innerHTML = '';
     for (var a = 0; a < 4; a++) {
       var p1 = r.pct[a];
+      var negV = p1 <= 50 ? p1 : 100 - p1;
+      var posV = 100 - negV;
       var d = document.createElement('div');
       d.className = 'rc-axis-head';
-      d.innerHTML = '<span>' + AXES[a].neg + '</span><span>' + AXES[a].pos + ' <b>' + p1 + '</b></span>';
+      d.innerHTML = '<span>' + AXES[a].neg + ' ' + negV + '</span><span>' + AXES[a].pos + ' <b>' + posV + '</b></span>';
       var bar = document.createElement('div');
       bar.className = 'rc-axis-bar';
-      bar.innerHTML = '<i style="width:' + p1 + '%"></i>';
+      bar.innerHTML = '<i style="width:' + posV + '%"></i>';
       var box = document.createElement('div');
       box.appendChild(d); box.appendChild(bar);
       rcAxes.appendChild(box);
@@ -1322,9 +1324,10 @@
       // 헤더
       setFont(F(500, 13), C.g2);
       ctx.fillText('2026 소비본캐 판독소', 56, y);
+      var nowD = new Date();
       setFont(F(600, 12), C.g3);
       ctx.textAlign = 'right';
-      ctx.fillText('NO. ' + String(t.id).padStart(2, '0') + '15', W - 56, y);
+      ctx.fillText('NO. ' + String(nowD.getMonth() + 1).padStart(2, '0') + String(nowD.getDate()).padStart(2, '0') + '-' + String(t.id).padStart(2, '0'), W - 56, y);
       ctx.textAlign = 'left';
       y += 24;
       dashed(y);
@@ -1345,6 +1348,19 @@
       // 유형명
       setFont(F(800, 30), C.ink);
       ctx.fillText(t.name, 56, y);
+      ctx.save();
+      ctx.translate(W - 88, y - 12);
+      ctx.rotate(-11 * Math.PI / 180);
+      ctx.strokeStyle = 'rgba(240,68,82,.45)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      if (ctx.roundRect) { ctx.roundRect(-34, -20, 68, 44, 8); } else { ctx.rect(-34, -20, 68, 44); }
+      ctx.stroke();
+      ctx.strokeRect(-30, -16, 60, 36);
+      setFont(F(800, 12), 'rgba(240,68,82,.62)', 'center');
+      ctx.fillText(t.code, 0, -2);
+      ctx.fillText('판독', 0, 14);
+      ctx.restore();
       y += 34;
       setFont(F(500, 14), C.g1);
       ctx.fillText(t.line, 56, y);
@@ -1396,10 +1412,9 @@
       y += 34;
       setFont(F(800, 30), C.red);
       ctx.fillText(num(r.leak) + '원', 56, y);
-      setFont(F(700, 13), C.g2);
-      ctx.textAlign = 'right';
-      ctx.fillText('지키는 돈', W - 56, y - 22);
-      setFont(F(800, 20), C.blue);
+      setFont(F(700, 13), C.g2, 'right');
+      ctx.fillText('지키는 돈', W - 56, y - 24);
+      setFont(F(800, 20), C.blue, 'right');
       ctx.fillText(num(r.save) + '원', W - 56, y);
       ctx.textAlign = 'left';
       y += 26;
@@ -1412,8 +1427,9 @@
       for (var a = 0; a < 4; a++) {
         setFont(F(500, 11.5), C.g2);
         ctx.fillText(labels[a], 56, y);
+        var negA = r.pct[a] <= 50 ? r.pct[a] : 100 - r.pct[a];
         ctx.textAlign = 'right';
-        ctx.fillText(labels2[a] + ' ' + r.pct[a], W - 56, y);
+        ctx.fillText(labels2[a] + ' ' + (100 - negA), W - 56, y);
         ctx.textAlign = 'left';
         ctx.fillStyle = '#EFF1F3';
         ctx.beginPath();
@@ -1468,13 +1484,13 @@
       var bx = 56;
       ctx.fillStyle = C.ink;
       while (bx < W - 60) {
-        var bw = 1 + Math.round(rnd() * 2.6);
-        var bh = rnd() > 0.78 ? 26 : 36;
+        var bw = 1 + Math.round(rnd() * 1.8);
+        var bh = rnd() > 0.75 ? 20 : 30;
         if (bx + bw > W - 56) break;
         ctx.fillRect(bx, y, bw, bh);
-        bx += bw + 2 + Math.round(rnd() * 3);
+        bx += bw + 3 + Math.round(rnd() * 4);
       }
-      y += 50;
+      y += 56;
       setFont(F(500, 11), C.g3);
       ctx.textAlign = 'center';
       ctx.fillText('27lia.github.io/receipt-mbti', W / 2, y);
