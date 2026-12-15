@@ -1088,10 +1088,14 @@
     setTimeout(function () { countUp($('r-save'), r.save, '원'); }, 140);
 
     var note = '';
-    if (r.leak > 0) {
+    if (r.leak > 0 && r.save > 0) {
       var bowls = Math.round(r.leak / 9000);
       note = '이 습관 그대로면 1년에 ' + won(r.leak) + '이 새고, ' + won(r.save) + '을 지켜요.';
       if (bowls >= 1) note += ' 새는 돈이면 국밥 ' + bowls + '그릇 값이에요.';
+    } else if (r.leak > 0) {
+      var bowls2 = Math.round(r.leak / 9000);
+      note = '이 습관 그대로면 1년에 ' + won(r.leak) + '이 새요. 지금은 지키는 지출이 없는 상태예요.';
+      if (bowls2 >= 1) note += ' 새는 돈이면 국밥 ' + bowls2 + '그릇 값이에요.';
     } else {
       note = '새는 돈이 거의 없어요. 이 습관이면 1년에 ' + won(r.save) + '이 남습니다.';
     }
