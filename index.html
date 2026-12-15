@@ -304,7 +304,7 @@
   .titem-compat b{color:var(--g1);font-weight:700}
 
   .image-sheet .sheet-body{text-align:center}
-  #img-preview{width:100%;border-radius:16px;margin:6px 0 14px;box-shadow:0 8px 24px rgba(23,31,40,.14);display:block}
+  #img-preview{width:100%;border-radius:16px;margin:6px 0 14px;box-shadow:0 8px 24px rgba(23,31,40,.14);display:block;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;pointer-events:auto}
   .img-hint{font-size:12px;color:var(--g2);line-height:1.55;margin-bottom:12px}
   .img-actions{display:flex;gap:8px}
   .img-actions .btn{min-height:50px;font-size:15px;text-decoration:none}
@@ -519,6 +519,7 @@
       <p class="img-hint" id="img-hint">이미지를 길게 눌러 ‘사진에 저장’을 선택하세요.</p>
       <img id="img-preview" alt="내 소비 영수증 이미지" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
       <div class="img-actions">
+        <button class="btn secondary" id="img-share" type="button" hidden>사진에 저장·공유</button>
         <a class="btn secondary" id="img-download" href="#" download="소비영수증_MBTI.png">파일로 저장</a>
         <button class="btn primary" data-close>닫기</button>
       </div>
@@ -1533,39 +1534,66 @@
     return cv;
   }
 
-  function showImageModal(dataUrl, fileName) {
+  var lastBlobUrl = null;
+  var lastReceiptFile = null;
+
+  function dataUrlToBlob(dataUrl) {
+    var parts = dataUrl.split(',');
+    var mime = parts[0].match(/:(.*?);/)[1];
+    var bin = atob(parts[1]);
+    var len = bin.length;
+    var arr = new Uint8Array(len);
+    for (var i = 0; i < len; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  }
+
+  function canShareFile(file) {
+    try {
+      return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function showImageModal(dataUrl, fileName, blob) {
     $('img-preview').src = dataUrl;
     var dl = $('img-download');
-    dl.href = dataUrl;
+    if (lastBlobUrl) {
+      try { URL.revokeObjectURL(lastBlobUrl); } catch (e) {}
+      lastBlobUrl = null;
+    }
+    try {
+      var b = blob || dataUrlToBlob(dataUrl);
+      lastBlobUrl = URL.createObjectURL(b);
+      dl.href = lastBlobUrl;
+      lastReceiptFile = new File([b], fileName || '소비영수증_MBTI.png', { type: 'image/png' });
+    } catch (e) {
+      dl.href = dataUrl;
+      lastReceiptFile = null;
+    }
     dl.setAttribute('download', fileName || '소비영수증_MBTI.png');
-    $('img-hint').textContent = '이미지를 길게 눌러 ‘사진에 저장’을 선택하거나, 아래 버튼으로 저장하세요.';
+
+    var shareBtn = $('img-share');
+    if (lastReceiptFile && canShareFile(lastReceiptFile)) {
+      shareBtn.hidden = false;
+      $('img-hint').textContent = '아래 ‘사진에 저장·공유’를 누르거나, 이미지를 길게 눌러 ‘사진에 저장’을 선택하세요.';
+    } else {
+      shareBtn.hidden = true;
+      $('img-hint').textContent = '이미지를 길게 눌러 ‘사진에 저장’을 선택하거나, 아래 버튼으로 저장하세요.';
+    }
     openModal('modal-image');
   }
 
-  function downloadBlob(dataUrl, fileName) {
-    return new Promise(function (resolve, reject) {
-      try {
-        var parts = dataUrl.split(',');
-        var mime = parts[0].match(/:(.*?);/)[1];
-        var bin = atob(parts[1]);
-        var len = bin.length;
-        var arr = new Uint8Array(len);
-        for (var i = 0; i < len; i++) arr[i] = bin.charCodeAt(i);
-        var blob = new Blob([arr], { type: mime });
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement('a');
-        a.href = url;
-        a.download = fileName;
-        a.rel = 'noopener';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(function () { URL.revokeObjectURL(url); }, 6000);
-        resolve(true);
-      } catch (e) {
-        reject(e);
-      }
-    });
+  function downloadBlob(blob, fileName) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 6000);
   }
 
   function saveImage() {
@@ -1576,39 +1604,65 @@
     btn.textContent = '영수증 만드는 중…';
     Sound.click();
 
-    waitFonts().then(function () {
-      var dataUrl, fileName;
-      try {
-        var cv = drawReceipt();
-        dataUrl = cv.toDataURL('image/png');
-        fileName = '소비영수증_' + state.result.type.name + '.png';
-      } catch (e) {
-        toast('이미지를 만들지 못했어요. 다시 시도해 주세요.');
-        return;
-      }
-
-      var ua = navigator.userAgent;
-      var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      var isSafari = /^((?!chrome|android).)*safari/i.test(ua);
-
-      if (isIOS || isSafari) {
-        // iOS Safari·인앱 브라우저: 미리보기에서 길게 눌러 저장
-        showImageModal(dataUrl, fileName);
-        Sound.stamp();
-        return;
-      }
-
-      downloadBlob(dataUrl, fileName).then(function () {
-        toast('영수증 이미지를 저장했어요');
-        Sound.stamp();
-      }).catch(function () {
-        showImageModal(dataUrl, fileName);
-      });
-    }).catch(function () {
-      toast('이미지를 만들지 못했어요. 다시 시도해 주세요.');
-    }).then(function () {
+    var dataUrl, blob, fileName;
+    try {
+      var cv = drawReceipt();
+      dataUrl = cv.toDataURL('image/png');
+      blob = dataUrlToBlob(dataUrl);
+      fileName = '소비영수증_' + state.result.type.name + '.png';
+    } catch (e) {
       btn.disabled = false;
       btn.textContent = label;
+      toast('이미지를 만들지 못했어요. 다시 시도해 주세요.');
+      return;
+    }
+
+    var ua = navigator.userAgent;
+    var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var isSafari = /^((?!chrome|android).)*safari/i.test(ua);
+
+    if (isIOS || isSafari) {
+      var file = null;
+      try { file = new File([blob], fileName, { type: 'image/png' }); } catch (e) {}
+      if (file && canShareFile(file)) {
+        navigator.share({ files: [file], title: '내 소비 영수증 MBTI' }).then(function () {
+          Sound.stamp();
+          toast('영수증 이미지를 저장·공유했어요');
+        }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          showImageModal(dataUrl, fileName, blob);
+          Sound.stamp();
+        }).then(function () {
+          btn.disabled = false;
+          btn.textContent = label;
+        });
+        return;
+      }
+      showImageModal(dataUrl, fileName, blob);
+      Sound.stamp();
+      btn.disabled = false;
+      btn.textContent = label;
+      return;
+    }
+
+    try {
+      downloadBlob(blob, fileName);
+      toast('영수증 이미지를 저장했어요');
+      Sound.stamp();
+    } catch (e) {
+      showImageModal(dataUrl, fileName, blob);
+    }
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+
+  if ($('img-share')) {
+    $('img-share').addEventListener('click', function () {
+      if (!lastReceiptFile || !canShareFile(lastReceiptFile)) return;
+      navigator.share({ files: [lastReceiptFile], title: '내 소비 영수증 MBTI' }).then(function () {
+        Sound.stamp();
+        toast('영수증 이미지를 저장·공유했어요');
+      }).catch(function () {});
     });
   }
 
